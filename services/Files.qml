@@ -26,8 +26,13 @@ Singleton {
         debounce.restart();
     }
 
-    function open(path: string): void {
-        Quickshell.execDetached(["xdg-open", path]);
+    // Carpetas → Operator: reutiliza la instancia en marcha y muestra su workspace especial;
+    // si no hay instancia (--remote sale con 1), abre una nueva. La ruta va como $1.
+    function open(path: string, isDir: bool): void {
+        if (isDir)
+            Quickshell.execDetached(["sh", "-c", 'operator --remote "$1" && hyprctl dispatch \'hl.dsp.workspace.toggle_special("operator")\' || operator "$1"', "sh", path]);
+        else
+            Quickshell.execDetached(["xdg-open", path]);
     }
 
     function toItem(path: string): var {
@@ -41,7 +46,7 @@ Singleton {
             icon: "",
             abbr: ext,
             hint: isDir ? "CARPETA" : "ARCHIVO",
-            run: () => open(clean)
+            run: () => open(clean, isDir)
         };
     }
 

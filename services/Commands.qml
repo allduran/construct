@@ -42,6 +42,13 @@ Singleton {
                 run: () => Theme.glitch = !Theme.glitch
             },
             {
+                abbr: "OP",
+                name: "Operator",
+                sub: "operator --float",
+                hint: "SHELL",
+                run: () => exec(["operator", "--float"])
+            },
+            {
                 abbr: "RL",
                 name: "Recargar construct",
                 sub: "duran restart",
