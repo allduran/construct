@@ -32,15 +32,19 @@ PanelWindow {
     property string query: ""
     property int sel: 0
     property int tab: 0                       // índice en 'tabs'
-    readonly property var tabs: ["APPS", "COMANDOS", "CALC", "WEB", "ARCHIVOS"]
+    readonly property var tabs: ["APPS", "PROYECTOS", "COMANDOS", "CALC", "WEB", "ARCHIVOS"]
     readonly property int maxVisible: 7
 
     // Empezar por "=" lleva a CALC sin cambiar de pestaña
-    readonly property bool calcMode: tab === 2 || query.startsWith("=")
+    readonly property bool calcMode: tab === 3 || query.startsWith("=")
     // "!g texto" desde cualquier pestaña lleva a WEB
-    readonly property bool webMode: !calcMode && (tab === 3 || /^!\S+\s/.test(query))
+    readonly property bool webMode: !calcMode && (tab === 4 || /^!\S+\s/.test(query))
     // ":nombre" desde cualquier pestaña lleva a ARCHIVOS
-    readonly property bool filesMode: !calcMode && !webMode && (tab === 4 || query.startsWith(":"))
+    readonly property bool filesMode: !calcMode && !webMode && (tab === 5 || query.startsWith(":"))
+    // "@nombre" desde cualquier pestaña lleva a PROYECTOS
+    readonly property bool projectsMode: !calcMode && !webMode && !filesMode && (tab === 1 || query.startsWith("@"))
+    // Pestaña que se marca: la del prefijo si lo hay
+    readonly property int shownTab: calcMode ? 3 : webMode ? 4 : filesMode ? 5 : projectsMode ? 1 : tab
 
     // Todo se normaliza a { name, sub, icon, abbr, hint, run }:
     // la lista pinta igual apps, comandos y resultados
@@ -62,7 +66,9 @@ PanelWindow {
             return Web.results(query);
         if (filesMode)
             return Files.results;
-        if (tab === 1)
+        if (projectsMode)
+            return Projects.search(query);
+        if (tab === 2)
             return Commands.search(query).map(c => ({
                         name: c.name,
                         sub: c.sub,
@@ -89,6 +95,9 @@ PanelWindow {
     }
     onFilesModeChanged: if (filesMode)
         Files.search(query)
+    // Se relee al entrar (es barato y así sale lo último que abriste en Blender o Unity)
+    onProjectsModeChanged: if (projectsMode)
+        Projects.refresh()
     onTabChanged: sel = 0
 
     // 1793043656000 → "14 min"
@@ -125,6 +134,13 @@ PanelWindow {
     function activate(item) {
         if (item)
             runAfterClose(item.run ?? (() => Apps.launch(item.app)));
+    }
+    // ⇧↵: acción alternativa si la tiene (en PROYECTOS, abrir la carpeta)
+    function activateAlt(item) {
+        if (item?.alt)
+            runAfterClose(item.alt);
+        else
+            activate(item);
     }
 
     // Entrada: parpadeo de monitor + subida + lluvia que aparece
@@ -247,7 +263,7 @@ PanelWindow {
             PromptField {
                 id: field
                 width: parent.width
-                placeholder: ["buscar programa…", "buscar comando…", "2^10, sqrt(2)*pi…", "!yt lofi, archlinux.org…", "nombre de archivo o carpeta…"][launcher.tab]
+                placeholder: ["buscar programa…", "buscar proyecto…", "buscar comando…", "2^10, sqrt(2)*pi…", "!yt lofi, archlinux.org…", "nombre de archivo o carpeta…"][launcher.tab]
                 hint: "ESC"
                 onTextChanged: launcher.query = text
                 onKeyPressed: e => {
@@ -257,6 +273,8 @@ PanelWindow {
                         launcher.move(1);
                     else if (e.key === Qt.Key_Up)
                         launcher.move(-1);
+                    else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ShiftModifier))
+                        launcher.activateAlt(launcher.current);
                     else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
                         launcher.activate(launcher.current);
                     else if (e.key === Qt.Key_Tab)
@@ -280,8 +298,8 @@ PanelWindow {
                         id: tabChip
                         required property string modelData
                         required property int index
-                        // Con "=" se marca CALC aunque la pestaña sea otra
-                        on: index === (launcher.calcMode ? 2 : launcher.webMode ? 3 : launcher.filesMode ? 4 : launcher.tab)
+                        // Con "=", "!x ", ":" o "@" se marca su pestaña aunque la activa sea otra
+                        on: index === launcher.shownTab
                         label: modelData
                         onClicked: {
                             launcher.tab = index;
@@ -414,7 +432,7 @@ PanelWindow {
                     Text {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: row.selected ? (launcher.calcMode ? "↵ COPIAR" : (launcher.webMode || launcher.filesMode) ? "↵ ABRIR" : "↵ EJECUTAR") : row.modelData.hint
+                        text: row.selected ? (launcher.calcMode ? "↵ COPIAR" : launcher.projectsMode ? "↵ ABRIR · ⇧↵ CARPETA" : (launcher.webMode || launcher.filesMode) ? "↵ ABRIR" : "↵ EJECUTAR") : row.modelData.hint
                         color: row.selected ? Theme.accent : Theme.textDim
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.fsSm
@@ -426,7 +444,7 @@ PanelWindow {
             // Sin resultados
             Text {
                 visible: launcher.items.length === 0
-                text: launcher.filesMode && Files.searching ? "rastreando el sistema…" : launcher.calcMode ? "expresión no válida_" : "sin coincidencias en la matriz_"
+                text: launcher.filesMode && Files.searching ? "rastreando el sistema…" : launcher.projectsMode && Projects.loading ? "escaneando proyectos…" : launcher.calcMode ? "expresión no válida_" : "sin coincidencias en la matriz_"
                 color: Theme.textDim
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fsMd
@@ -451,7 +469,7 @@ PanelWindow {
                 }
                 Text {
                     anchors.right: parent.right
-                    text: "=2^10 → calc · !yt texto → web · :nombre → archivos"
+                    text: "@nombre → proyectos · =2^10 → calc · !yt → web · :nombre → archivos"
                     color: Theme.textDim
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.fsSm
@@ -462,7 +480,7 @@ PanelWindow {
 
     // ── Recientes: a la derecha del panel, solo en APPS ──
     Column {
-        visible: launcher.tab === 0 && !launcher.calcMode && !launcher.webMode && !launcher.filesMode && recentRep.count > 0
+        visible: launcher.tab === 0 && !launcher.calcMode && !launcher.webMode && !launcher.filesMode && !launcher.projectsMode && recentRep.count > 0
         x: panel.x + panel.width + 40
         y: panel.y + 130
         width: 280
