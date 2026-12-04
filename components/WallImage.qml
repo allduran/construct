@@ -45,9 +45,17 @@ Item {
         active: root.filter === 3 && root.source != ""
         opacity: root.k
         sourceComponent: Item {
-            Scanlines {
+            // Mismas líneas que Scanlines (1 px negro cada 3 px), pero con un mosaico de 1×3:
+            // sin Canvas a pantalla completa (~8 MB de imagen + su textura por monitor)
+            Image {
                 anchors.fill: parent
-                lineOpacity: 0.35
+                visible: Theme.scanlines
+                source: Qt.resolvedUrl("../assets/scanline.png")
+                fillMode: Image.Tile
+                verticalAlignment: Image.AlignTop      // líneas en y = 0, 3, 6… como el Canvas
+                horizontalAlignment: Image.AlignLeft
+                smooth: false
+                opacity: 0.35
             }
             Shape {
                 anchors.fill: parent

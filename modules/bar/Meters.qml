@@ -48,17 +48,12 @@ Row {
             height: 4
             color: Theme.track
 
+            // Salto seco, sin animación (como el ecualizador): animar el ancho cada 2 s
+            // eran ~9 fotogramas de la barra entera, más de la mitad del gasto en reposo
             Rectangle {
                 width: Math.round(parent.width * Math.min(1, m.value / 100))
                 height: parent.height
                 color: m.barColor
-                Behavior on width {
-                    enabled: !Theme.gameMode
-                    NumberAnimation {
-                        duration: 150
-                        easing.type: Easing.OutCubic
-                    }
-                }
             }
         }
     }

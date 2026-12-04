@@ -5,6 +5,8 @@ import qs.common
 // Solo anima mientras running && visible: cerrada, no consume nada.
 // Se pinta a 1/'downscale' de resolución y se escala sin suavizado (píxel duro):
 // con 2, cuatro veces menos píxeles por fotograma.
+// Los glifos se rasterizan una sola vez en un atlas (fila 0: estela, fila 1: cabeza)
+// y cada fotograma solo copia celdas con drawImage: fillText maqueta el texto en cada llamada.
 Item {
     id: root
 
@@ -19,9 +21,52 @@ Item {
     property real density: 0.975  // más alto = las columnas tardan más en reiniciar
 
     readonly property string glyphs: "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾗﾘﾜ0123456789:.=*+<>¦"
+    readonly property int fs: Math.max(4, Math.round(fontSize / downscale))
 
-    function randomGlyph(): string {
-        return glyphs[Math.floor(Math.random() * glyphs.length)];
+    // Atlas: se pinta una vez (y de nuevo si cambian colores, fuente o tamaño)
+    property var atlasData: null
+    readonly property bool animating: running && visible && !Theme.gameMode
+
+    Canvas {
+        id: atlas
+        // Necesita estar en la escena para pintarse; invisible a la vista
+        opacity: 0
+        enabled: false
+        width: root.glyphs.length * root.fs
+        height: 2 * root.fs
+        function refresh(): void {
+            root.atlasData = null;
+            if (available)
+                requestPaint();
+        }
+        onWidthChanged: refresh()
+        Connections {
+            target: root
+            function onColorChanged() { atlas.refresh(); }
+            function onHeadColorChanged() { atlas.refresh(); }
+        }
+        Connections {
+            target: Theme
+            function onFontKanaChanged() { atlas.refresh(); }
+        }
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            ctx.font = `${root.fs}px "${Theme.fontKana}"`;
+            ctx.textBaseline = "top";
+            for (let i = 0; i < root.glyphs.length; i++) {
+                ctx.fillStyle = root.color;
+                ctx.fillText(root.glyphs[i], i * root.fs, 0);
+                ctx.fillStyle = root.headColor;
+                ctx.fillText(root.glyphs[i], i * root.fs, root.fs);
+            }
+        }
+        // Fuera del manejador: getImageData dentro de onPainted vuelve a emitir painted
+        onPainted: Qt.callLater(grab)
+        function grab(): void {
+            if (!root.atlasData)
+                root.atlasData = getContext("2d").getImageData(0, 0, width, height);
+        }
     }
 
     Canvas {
@@ -40,9 +85,13 @@ Item {
 
         onPaint: {
             const ctx = getContext("2d");
-            const fs = Math.max(4, Math.round(root.fontSize / root.downscale));
+            const fs = root.fs;
             const cols = Math.ceil(width / fs);
             const bg = root.background;
+            const a = root.atlasData;
+            if (!a)
+                return;
+            const n = root.glyphs.length;
 
             // Primer fotograma (o cambio de tamaño): fondo sólido y columnas escalonadas
             if (drops.length !== cols) {
@@ -59,9 +108,7 @@ Item {
             ctx.fillStyle = bg;
             ctx.fillRect(0, 0, width, height);
             ctx.globalAlpha = 1;
-
-            ctx.font = `${fs}px "${Theme.fontKana}"`;
-            ctx.textBaseline = "top";
+            ctx.fillStyle = bg;
 
             for (let i = 0; i < cols; i++) {
                 const x = i * fs;
@@ -69,14 +116,10 @@ Item {
 
                 if (y >= 0) {
                     // La cabeza anterior pasa a ser estela (con otro carácter: parpadeo)
-                    ctx.fillStyle = bg;
                     ctx.fillRect(x, y - fs, fs, fs);
-                    ctx.fillStyle = root.color;
-                    ctx.fillText(root.randomGlyph(), x, y - fs);
-
+                    ctx.drawImage(a, Math.floor(Math.random() * n) * fs, 0, fs, fs, x, y - fs, fs, fs);
                     // Nueva cabeza brillante
-                    ctx.fillStyle = root.headColor;
-                    ctx.fillText(root.randomGlyph(), x, y);
+                    ctx.drawImage(a, Math.floor(Math.random() * n) * fs, fs, fs, fs, x, y, fs, fs);
                 }
 
                 drops[i]++;
@@ -89,8 +132,12 @@ Item {
 
     Timer {
         interval: 1000 / root.fps
-        running: root.running && root.visible && !Theme.gameMode
+        running: root.animating
         repeat: true
-        onTriggered: canvas.requestPaint()
+        onTriggered: {
+            if (!root.atlasData && atlas.available)
+                atlas.requestPaint();
+            canvas.requestPaint();
+        }
     }
 }

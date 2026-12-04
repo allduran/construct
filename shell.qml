@@ -31,6 +31,9 @@ ShellRoot {
     // mientras Pipewire / brightnessctl se inicializan)
     readonly property bool audioReady: Audio.ready
     readonly property bool brightnessReady: Brightness.available
+    // Las apps se cargan al arrancar: si nacen con el launcher abierto, la primera
+    // apertura recalcula la lista con cada lote de DesktopEntries (~1 s de CPU)
+    readonly property int appsReady: Apps.all.length
 
     Variants {
         model: Quickshell.screens
