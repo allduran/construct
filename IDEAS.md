@@ -17,6 +17,8 @@ Abrir directamente el proyecto, no la app: proyectos de Unity, `.blend` reciente
 - **Esfuerzo:** M · **Reposo:** 0.
 
 ### 2. Límite de carga de la batería al 80 %
+> **Hecha (2026-12-04)**, sin commitear: `services/Battery.qml`, interruptor en AJUSTES › SISTEMA › BATERÍA y `hooks/90-construct-battery.rules` (hay que instalarla una vez con sudo).
+
 El portátil lo admite (`/sys/class/power_supply/BAT0/charge_control_end_threshold`, ahora a 100). Si pasa mucho tiempo enchufado, es lo que más alarga la vida de la batería.
 - **Cómo:** un `Toggle` en AJUSTES › PERFIL DE ENERGÍA. Escribir en sysfs exige root: una regla udev o un servicio systemd de una línea que aplique el valor guardado, o `pkexec` con una acción polkit propia. Desde la barra, `BAT ⚡80%` en lugar de «cargando» cuando se ha detenido al límite.
 - **Esfuerzo:** S · **Reposo:** 0.

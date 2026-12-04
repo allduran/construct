@@ -370,6 +370,19 @@ PanelWindow {
                             onPicked: PowerProfiles.profile = PowerProfile.Performance
                         }
                     }
+
+                    Heading {
+                        visible: Battery.available
+                        text: "BATERÍA"
+                    }
+                    Toggle {
+                        visible: Battery.available
+                        label: `LÍMITE DE CARGA ${Battery.cap} %`
+                        on: Battery.enabled
+                        // Sin la regla udev no se puede escribir: se dice cómo arreglarlo
+                        sub: !Battery.writable ? "sin permiso · instala hooks/90-construct-battery.rules" : Battery.enabled ? (Battery.current === Battery.wanted ? `carga hasta el ${Battery.current} % · alarga su vida` : "aplicando…") : "carga hasta el 100 %"
+                        onToggled: Battery.setEnabled(!Battery.enabled)
+                    }
                 }
 
                 // 02 RED

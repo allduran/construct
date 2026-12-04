@@ -132,7 +132,8 @@ Row {
     Text {
         readonly property var bat: UPower.displayDevice
         readonly property int pct: Math.round((bat?.percentage ?? 0) * 100)
-        readonly property bool charging: bat?.state === UPowerDeviceState.Charging || bat?.state === UPowerDeviceState.FullyCharged
+        // PendingCharge: enchufada pero parada en el límite de carga (AJUSTES › BATERÍA)
+        readonly property bool charging: bat?.state === UPowerDeviceState.Charging || bat?.state === UPowerDeviceState.FullyCharged || bat?.state === UPowerDeviceState.PendingCharge
         readonly property color valueColor: pct <= 15 && !charging ? Theme.magenta : pct <= 30 && !charging ? Theme.yellow : Theme.accent
 
         visible: bat?.isLaptopBattery ?? false

@@ -30,6 +30,7 @@ Singleton {
             property bool glitch: true
             property string cursorTheme: "Construct"
             property int cursorSize: 24
+            property int chargeLimit: 0         // tope de carga de la batería en %; 0 = sin límite
         }
     }
 
@@ -46,6 +47,11 @@ Singleton {
 
     readonly property string cursorTheme: adapter.cursorTheme
     readonly property int cursorSize: adapter.cursorSize
+
+    readonly property int chargeLimit: adapter.chargeLimit
+    function setChargeLimit(v: int): void {
+        adapter.chargeLimit = v;
+    }
 
     function setCursor(name: string, size: int): void {
         adapter.cursorTheme = name;

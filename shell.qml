@@ -34,6 +34,8 @@ ShellRoot {
     // Las apps se cargan al arrancar: si nacen con el launcher abierto, la primera
     // apertura recalcula la lista con cada lote de DesktopEntries (~1 s de CPU)
     readonly property int appsReady: Apps.all.length
+    // Vuelve a poner el límite de carga si la BIOS lo devolvió al 100 %
+    readonly property bool batteryReady: Battery.available
 
     Variants {
         model: Quickshell.screens
